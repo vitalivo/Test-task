@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  # Наше Python-приложение (воркер)
+  app-worker:
+    build: .
+    command: python email_validator.py
+    depends_on:
+      - rabbitmq
+      - postgres
+      - redis
+    environment:
+      - DATABASE_URL=postgresql://user:pass@postgres:5432/outreach
+      - BROKER_URL=amqp://guest:guest@rabbitmq:5672/
+      - REDIS_URL=redis://redis:6379/0
+    restart: always
+    # Легко масштабировать: docker-compose up -d --scale app-worker=5
+
+  # Очередь задач
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"   # Для приложения
+      - "15672:15672" # Веб-интерфейс (мониторинг)
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+  # База данных
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: outreach
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  # Кэш для лимитов (Ротация)
+  redis:
+    image: redis:alpine
+    volumes:
+      - redis_data:/data
+
+volumes:
+  pg_data:
+  rabbitmq_data:
+  redis_data:
